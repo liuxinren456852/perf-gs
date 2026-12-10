@@ -157,7 +157,7 @@ def build_parser() -> argparse.ArgumentParser:
                          "On by default; pass --no-cluster-cull to disable. "
                          "Relies on the Morton re-sort after each densify for the "
                          "clusters to be spatially coherent. Mask-in-bin_count design (no compaction, "
-                         "no slot remap) — every downstream pass is unaware.")
+                         "no slot remap) - every downstream pass is unaware.")
     _shared(parser, "densify_mode")
     parser.add_argument("--sad-tau-split", type=float, default=0.64,
                     help="SAD split_ratio_threshold: split if high_ratio (fraction of views "
@@ -246,7 +246,7 @@ def build_parser() -> argparse.ArgumentParser:
                          "back to $GLOMAP_PATH, the copy under .recon-tools/, then "
                          "PATH; unresolved, mapping uses colmap's own mapper.")
     parser.add_argument("--colmap-bin", type=str, default=None,
-                    help="Path to a colmap executable — the reconstruction "
+                    help="Path to a colmap executable - the reconstruction "
                          "front-end. Falls back to $COLMAP_PATH, the copy under "
                          ".recon-tools/, then PATH.")
     parser.add_argument("--recon-cuda", "--glomap-cuda",
@@ -259,8 +259,8 @@ def build_parser() -> argparse.ArgumentParser:
     _shared(parser, "stream_every")
     parser.add_argument("--vram-budget-gib", type=float, default=0.0,
                     help="GPU memory this process may use, in GiB. 0 (default) = "
-                         "the budget Windows (DXGI) grants the process; no limit "
-                         "where that is unavailable. --max-splats is lowered "
+                         "the platform VRAM budget (DXGI on Windows, NVML/sysfs on "
+                         "Linux); no limit where unavailable. --max-splats is lowered "
                          "(with a warning) when it would not fit.")
     _shared(parser, "image_residency")
     _shared(parser, "adam_moments")
@@ -277,11 +277,12 @@ def build_parser() -> argparse.ArgumentParser:
                          "with --mip-splatting; vanilla uses 0.3 with no compensation.")
     _shared(parser, "sh_degree")
     _shared(parser, "sh_band_interval")
+    _shared(parser, "ppisp")
     parser.add_argument("--sample-mode", type=str, default="sadgs", choices=["ours", "sadgs"],
                     help="per-iteration train-camera draw. 'ours': "
                          "np.random.default_rng(seed).integers over the name-sorted "
                          "train indices (with replacement, 1/iter). 'sadgs' (default): replicate "
-                         "the reference SADGS trainer's EXACT draw — Python random.seed(seed), "
+                         "the reference SADGS trainer's EXACT draw - Python random.seed(seed), "
                          "a load-time random.shuffle of train then test cameras (INRIA "
                          "Scene shuffle=True), first epoch consumed in that load-shuffled "
                          "order, then random.shuffle on every refill (epoch cycling, "
@@ -369,9 +370,9 @@ def build_parser() -> argparse.ArgumentParser:
                     choices=["nvidia", "white", "file"],
                     help="Where the spatiotemporal blue noise comes from. "
                          "'nvidia' (default): the pregenerated scalar STBN from "
-                         "github.com/NVIDIA-RTX/STBN, fetched by "
-                         "scripts/data/download_stbn.py (NON-COMMERCIAL license). "
-                         "'white': independent random per-tile permutations — the "
+                         "github.com/NVIDIA-RTX/STBN, fetched on demand into .stbn/ "
+                         "(or ahead of time via scripts/data/download_stbn.py; NON-COMMERCIAL license). "
+                         "'white': independent random per-tile permutations - the "
                          "CONTROL that isolates what the blue-noise arrangement "
                          "buys, since it shares the exact per-tile count and every "
                          "downstream code path. 'file': rank your own scalar "
@@ -385,13 +386,13 @@ def build_parser() -> argparse.ArgumentParser:
                     choices=["global", "tile_rank"],
                     help="Which pixels a density selects. 'global' (default): "
                          "threshold the WHOLE 128x128 slice and keep its lowest "
-                         "rho fraction — the point set NVIDIA's construction is "
+                         "rho fraction - the point set NVIDIA's construction is "
                          "about, since their spatial energy function couples "
                          "samples across the entire slice. The 8x8 execution "
                          "tile then merely LOOKS UP that mask, and per-tile "
                          "counts vary (measured 16+/-1.4 at a nominal 16). "
                          "'tile_rank': rank within each 8x8 tile and keep "
-                         "exactly k per tile — uniform per-tile work, but a "
+                         "exactly k per tile - uniform per-tile work, but a "
                          "different sampling process whose per-tile threshold "
                          "lets pixels cluster across tile boundaries. Measured "
                          "at rho=0.25 it costs ~30%% of the blue mask's "
@@ -409,7 +410,7 @@ def build_parser() -> argparse.ArgumentParser:
                          "advancing the temporal axis per camera visit. This "
                          "turns the spatiotemporal mask into an INDEPENDENT-"
                          "per-step mask (same slice pool, temporal ordering "
-                         "broken) — the ablation baseline that isolates what the "
+                         "broken) - the ablation baseline that isolates what the "
                          "temporal axis buys over independently drawn masks. The "
                          "slice RNG is seeded from --stbn-seed, kept separate "
                          "from the camera draw so it can't shift the sampling "
@@ -449,7 +450,7 @@ def build_parser() -> argparse.ArgumentParser:
                          "frame), so it reports per-frame latency rather than "
                          "pipelined throughput.")
     parser.add_argument("--eval-lpips", action="store_true", default=False,
-                    help="Also compute VGG LPIPS on the held-out split — "
+                    help="Also compute VGG LPIPS on the held-out split - "
                          "in the --eval-every/--eval-iters sweeps and in "
                          "--run-report. Needs torch + the lpips package; when "
                          "they are missing the column is null (never silently "

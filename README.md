@@ -1,22 +1,24 @@
-# PERF-GS: 3DGS in 10 seconds
-
-**Efficient, extensible, dependency-free, low-memory 3D Gaussian Splatting training in Python and Slang.**
-
 [![Project Page](https://img.shields.io/badge/Project-Page-blue.svg)](https://electronicarts.github.io/perf-gs/)
-[![Platforms: Windows and macOS](https://img.shields.io/badge/platforms-Windows%20%2B%20macOS-4A6B82)](#requirements)
+[![Platforms: Windows, Linux, and macOS](https://img.shields.io/badge/platforms-Windows%20%2B%20Linux%20%2B%20macOS-4A6B82)](#requirements)
 [![Languages: Python and Slang](https://img.shields.io/badge/languages-Python%20%2B%20Slang-CF7434)](#architecture-from-a-high-level)
 [![Backends: Vulkan and D3D12](https://img.shields.io/badge/backends-Vulkan%20%2B%20D3D12-355B3E)](#requirements)
 
-Across the nine Mip-NeRF 360 scenes on an **RTX 4090**, PERF-GS averages:
-- **27.13 dB in 10.51 s** (*Ultrafast*)
-- **27.40 dB in 15.91 s** (*Balanced*)
-- **27.90 dB in 22.68 s** (*Quality*)
-- **28.23 dB in 122.66 s** (*Quality+*).
+# PERF-GS: 3DGS in 10 seconds
 
-To the best of our knowledge (as of November 2026), PERF-GS is the fastest open-source 3DGS trainer, outperforming [LiteGS](https://github.com/MooreThreads/LiteGS), [SAD-GS](https://github.com/LinjieLyu/SADGS), and [FastGS](https://github.com/fastgs/FastGS) in training speed with competitive or higher reconstruction quality and low VRAM usage (down to **2.80 GiB** with *Balanced* on a 6 GB RTX 4050 Laptop GPU).<br>
-Open a folder of photos (with built-in COLMAP reconstruction) or an existing COLMAP scene in the standalone app, and train a 3DGS model with Slang on Vulkan or D3D12, no CUDA or PyTorch required :)<br>
+**Efficient, extensible, dependency-free, low-memory 3D Gaussian Splatting training in Python and Slang. No CUDA or PyTorch required.**
 
-[Quickstart](#quickstart) | [Benchmarks](#benchmarks) | [Reconstructions](#reconstructions) | [Design](#architecture-from-a-high-level)
+PERF-GS is a 3D Gaussian Splatting (3DGS) trainer built on Python and Slang that runs on NVIDIA, AMD, and Apple Silicon GPUs via Vulkan or Direct3D 12, no CUDA or PyTorch required.<br>
+Open a folder of photos (with built-in COLMAP reconstruction) or an existing COLMAP scene in the standalone app, train in seconds, and export standard PLY models.
+
+Across all nine Mip-NeRF 360 scenes on an **RTX 4090** (training loop mean, Graphdeco RGB8 evaluation), PERF-GS averages:
+- **27.13 dB in 10.51 s** (*Ultrafast*, 3,000 steps)
+- **27.40 dB in 15.91 s** (*Balanced*, 3,000 steps, **2.81 GiB** VRAM)
+- **27.90 dB in 22.68 s** (*Quality*, 3,500 steps)
+- **28.23 dB in 122.66 s** (*Quality+*, 29.84 dB on the 7-scene subset)
+
+To the best of our knowledge (as of November 2026), PERF-GS is the fastest open-source 3DGS trainer. On the same RTX 4080, *Quality* trains **1.8× faster than [LiteGS](https://github.com/MooreThreads/LiteGS)**, **4.9× faster than [SAD-GS](https://github.com/LinjieLyu/SADGS)**, **5.7× faster than [SkipGS](https://github.com/ASU-ESIC-FAN-Lab/SkipGS)**, and **10.0× faster than [FastGS-Big](https://github.com/fastgs/FastGS)** at higher 9-scene PSNR, while *Balanced* fits in **2.80 GiB** of VRAM on a 6 GB RTX 4050 Laptop GPU.
+
+[Quickstart](#quickstart) | [Benchmarks](#benchmarks) | [Trainer Comparison](#trainer-comparison) | [Reconstructions](#reconstructions) | [Design](#architecture-from-a-high-level)
 
 <div align="center">
 
@@ -28,7 +30,7 @@ Open a folder of photos (with built-in COLMAP reconstruction) or an existing COL
 
 ## Requirements
 
-- **OS & Python:** Python 3.10+. Tested on Windows 11 and macOS (Apple M2 via MoltenVK, unbenchmarked). Linux is not yet verified.
+- **OS & Python:** Python 3.10+. Tested on Windows 11, Linux (Vulkan), and macOS (Apple M2 via MoltenVK, unbenchmarked).
 - **GPU:** Tested on NVIDIA RTX 4050 Laptop (6 GB), RTX 4080 (16 GB), RTX 4090 (24 GB), AMD Radeon RX 7900 XT (20 GB), and Apple M2. Uses 64-bit integer atomics when supported (Vulkan/D3D12) and falls back to 32-bit fixed-point accumulators otherwise.
 - **VRAM:** *Balanced* uses ~2.8 GiB on Mip-NeRF 360 by streaming photos from system RAM. [Memory breakdown](docs/benchmarks.md#where-memory-goes)
 
@@ -72,7 +74,22 @@ python3 -m venv .venv
 
 MoltenVK lacks 64-bit buffer atomics, so PERF-GS automatically uses 32-bit fixed-point accumulators. Verified with a 3,000-step *Balanced* Truck run on Apple M2; other Apple Silicon generations and larger scenes are not yet benchmarked.
 
-![PERF-GS completed a 3,000-step Balanced truck reconstruction on Apple M2](docs/images/macos-moltenvk-truck.png)
+![PERF-GS completed a 3,000-step Balanced truck reconstruction on Apple M2](docs/assets/macos-moltenvk-truck.png)
+
+</details>
+
+<details>
+<summary><strong>Linux (Vulkan)</strong></summary>
+
+Ensure a Vulkan GPU driver and loader are installed (plus `zenity` or `kdialog` and `xdg-utils` for Hub file dialogs, and `colmap` on `PATH` or `--colmap-bin` if reconstructing raw photos):
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -e ".[dev]"
+.venv/bin/python -m trainer.frontend.app --hub
+```
+
+Automatic VRAM budgeting uses NVML (`libnvidia-ml.so.1`) on NVIDIA GPUs and DRM sysfs on AMD GPUs. Verified on Linux x86_64 with an NVIDIA RTX 4060 Laptop GPU (8 GB, Vulkan; unbenchmarked).
 
 </details>
 
@@ -106,18 +123,34 @@ Quality metrics stay within **0.02 dB PSNR** (and **0.0005** SSIM / LPIPS) acros
 
 | GPU | Ultrafast | Balanced | Quality | Quality+ | Details |
 | --- | ---: | ---: | ---: | ---: | --- |
-| **NVIDIA RTX 4090** *(24 GB)* | 10.51 s *(5.29 GiB)* | 15.91 s *(2.81 GiB)* | 22.68 s *(4.81 GiB)* | 122.66 s *(4.81 GiB)* | [CSV](docs/NVIDIA_GeForce_RTX_4090_presets_current.csv) | [Q+](docs/NVIDIA_GeForce_RTX_4090_qualityplus.csv) | [Repro](docs/benchmark-rtx4090.md) |
-| **NVIDIA RTX 4080** *(16 GB)* | 17.62 s *(5.29 GiB)* | 25.97 s *(2.80 GiB)* | 32.44 s *(4.80 GiB)* | 216.40 s *(4.80 GiB)* | [CSV](docs/NVIDIA_GeForce_RTX_4080_presets.csv) | [Q+](docs/NVIDIA_GeForce_RTX_4080_qualityplus.csv) |
-| **AMD RX 7900 XT** *(20 GB)* | 16.44 s *(5.41 GiB)* | 27.02 s *(2.85 GiB)* | 39.47 s *(4.85 GiB)* | 202.04 s *(4.85 GiB)* | [CSV](docs/AMD_Radeon_RX_7900_XT_presets.csv) | [Q+](docs/AMD_Radeon_RX_7900_XT_qualityplus.csv) |
-| **NVIDIA RTX 4050 Laptop** *(6 GB, 30 W)* | 90.50 s\* *(3.20 GiB)* | 139.88 s *(2.80 GiB)* | 191.41 s *(4.77 GiB)* | - | [CSV](docs/NVIDIA_GeForce_RTX_4050_Laptop_GPU_benchmarks.csv) | [Repro](docs/benchmark-rtx4050.md) |
+| **NVIDIA RTX 4090** *(24 GB)* | 10.51 s *(5.29 GiB)* | 15.91 s *(2.81 GiB)* | 22.68 s *(4.81 GiB)* | 122.66 s *(4.81 GiB)* | [CSV](docs/data/NVIDIA_GeForce_RTX_4090_presets_current.csv) · [Q+](docs/data/NVIDIA_GeForce_RTX_4090_qualityplus.csv) · [Repro](docs/benchmark-rtx4090.md) |
+| **NVIDIA RTX 4080** *(16 GB)* | 17.62 s *(5.29 GiB)* | 25.97 s *(2.80 GiB)* | 32.44 s *(4.80 GiB)* | 216.40 s *(4.80 GiB)* | [CSV](docs/data/NVIDIA_GeForce_RTX_4080_presets.csv) · [Q+](docs/data/NVIDIA_GeForce_RTX_4080_qualityplus.csv) |
+| **AMD RX 7900 XT** *(20 GB)* | 16.44 s *(5.41 GiB)* | 27.02 s *(2.85 GiB)* | 39.47 s *(4.85 GiB)* | 202.04 s *(4.85 GiB)* | [CSV](docs/data/AMD_Radeon_RX_7900_XT_presets.csv) · [Q+](docs/data/AMD_Radeon_RX_7900_XT_qualityplus.csv) |
+| **NVIDIA RTX 4050 Laptop** *(6 GB, 30 W)* | 90.50 s\* *(3.20 GiB)* | 139.88 s *(2.80 GiB)* | 191.41 s *(4.77 GiB)* | - | [CSV](docs/data/NVIDIA_GeForce_RTX_4050_Laptop_GPU_benchmarks.csv) · [Repro](docs/benchmark-rtx4050.md) |
 
 *\*On the 6 GB RTX 4050 Laptop, Ultrafast streamed indoor images from RAM on Bonsai, Counter, Kitchen, and Room to fit the 4.49 GiB local VRAM budget (stock Ultrafast completed 5/9 scenes in 69.54 s avg.).*
 
-### Speed vs. Quality Frontier (RTX 4080)
+<a id="trainer-comparison"></a>
+<a id="speed-vs-quality-frontier-rtx-4080"></a>
+
+### Trainer Comparison: Speed vs. Quality Frontier (RTX 4080)
 
 ![Training-loop time and held-out PSNR for Gaussian splatting trainers measured on one RTX 4080.](docs/assets/mipnerf360-rtx4080-frontier.png)
 
-Same-GPU comparison on all nine Mip-NeRF 360 scenes: PERF-GS *Quality* reaches **27.90 dB in 32.44 s** vs. LiteGS (**27.58 dB / 59.27 s**), SAD-GS (**27.19 dB / 159.21 s**), SkipGS (**27.43 dB / 184.26 s**), and FastGS-Big (**27.83 dB / 325.86 s**). On the 7-scene subset used by gsplat/LichtFeld (excluding *Flowers* and *Treehill*), *Quality+* averages **29.83 dB**. [Full trainer comparison & tables](docs/benchmarks.md#rtx-4080-comparison)
+All trainers below were measured headless on the **same RTX 4080 (16 GB)** across all nine Mip-NeRF 360 scenes (seed 42, `images_4` outdoors / `images_2` indoors, 246 held-out views scored with Graphdeco RGB8 PSNR; the 7-scene column excludes *Flowers* and *Treehill* for comparability with gsplat / LichtFeld Studio / Opt3DGS). PERF-GS ran on Windows Vulkan; external trainers ran on WSL2 CUDA.
+
+| Trainer / Preset | Steps | Train loop ↓ | Launch to PLY ↓ | PSNR (9 scenes) ↑ | PSNR (7 scenes) ↑ | End VRAM | Backend / GPU Vendors |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| **PERF-GS Ultrafast** | 3,000 | **17.62 s** | 31.28 s | 27.13 dB | 28.52 dB | 5.29 GiB | Vulkan / D3D12 (NVIDIA, AMD, Apple) |
+| **PERF-GS Balanced** *(default)* | 3,000 | **25.97 s** | 41.30 s | 27.39 dB | 28.81 dB | **2.80 GiB** | Vulkan / D3D12 (NVIDIA, AMD, Apple) |
+| **PERF-GS Quality** | 3,500 | **32.44 s** | - | **27.90 dB** | **29.40 dB** | 4.80 GiB | Vulkan / D3D12 (NVIDIA, AMD, Apple) |
+| **PERF-GS Quality+** | 17,536 avg. | 216.40 s | - | **28.23 dB** | **29.83 dB** | 4.80 GiB | Vulkan / D3D12 (NVIDIA, AMD, Apple) |
+| [LiteGS](https://github.com/MooreThreads/LiteGS) *(aggressive, 1M)* | 9,760–9,982 | 59.27 s | - | 27.58 dB | 29.04 dB | - | CUDA (NVIDIA) |
+| [SAD-GS](https://github.com/LinjieLyu/SADGS) *(host cache)* | 3,000 | 159.21 s | - | 27.19 dB | 28.66 dB | - | CUDA (NVIDIA) |
+| [SkipGS](https://github.com/ASU-ESIC-FAN-Lab/SkipGS) *(FastGS Standard)* | 30,000 | 184.26 s | - | 27.43 dB | 28.97 dB | - | CUDA (NVIDIA) |
+| [FastGS-Big](https://github.com/fastgs/FastGS) | 30,000 | 325.86 s | - | 27.83 dB | 29.44 dB | - | CUDA (NVIDIA) |
+
+*Train loop* covers optimization through final GPU sync (excluding loading, initialization, evaluation, and export); *Launch to PLY* measures process creation through disk-synced PLY export (dashes mark clocks not collected across all nine scenes). [Full trainer comparison, published cross-GPU baselines & reproduction patches](docs/benchmarks.md#rtx-4080-comparison) | [RTX 4080 CSV](docs/data/NVIDIA_GeForce_RTX_4080_presets.csv) | [LiteGS CSV](docs/data/mipnerf360_litegs_4080.csv) | [Peers CSV](docs/data/mipnerf360_peers_4080.csv)
 
 <a id="rtx-4050-laptop-gpu"></a>
 <a id="rtx-4050-laptop-gpu-on-truck"></a>
@@ -136,7 +169,7 @@ Same-GPU comparison on all nine Mip-NeRF 360 scenes: PERF-GS *Quality* reaches *
 | Deep Blending *(2 scenes)* | Balanced | 3,000 | 84.99 s | 29.91 dB | 0.9078 | 0.2585 | 1.70M | 2.73 GiB |
 | Deep Blending *(2 scenes)* | Quality | 3,500 | 115.19 s | 30.19 dB | 0.9114 | 0.2458 | 1.83M | 4.72 GiB |
 
-[All 39 measurements](docs/NVIDIA_GeForce_RTX_4050_Laptop_GPU_benchmarks.csv) | [System info](docs/NVIDIA_GeForce_RTX_4050_Laptop_GPU_system.txt) | [Reproduce](docs/benchmark-rtx4050.md) | [Truck telemetry](docs/benchmarks.md#truck-timing-and-memory)
+[All 39 measurements](docs/data/NVIDIA_GeForce_RTX_4050_Laptop_GPU_benchmarks.csv) | [System info](docs/data/NVIDIA_GeForce_RTX_4050_Laptop_GPU_system.txt) | [Reproduce](docs/benchmark-rtx4050.md) | [Truck telemetry](docs/benchmarks.md#truck-timing-and-memory)
 
 </details>
 
@@ -294,7 +327,7 @@ This project is provided under the BSD 3-Clause License, see [LICENSE](LICENSE) 
 
 ## Contributing
 
-Before you can contribute, EA must have a Contributor License Agreement (CLA) on file that has been signed by each contributor. You can sign [here](https://electronicarts.na1.echosign.com/public/esignWidget?wid=CBFCIBAA3AAABLblqZhByHRvZqmltGtliuExmuV-WNzlaJGPhbSRg2ufuPsM3P0QmILZjLpkGslg24-UJtek*).
+Before you can contribute, EA must have a Contributor License Agreement (CLA) on file that has been signed by each contributor. You can sign [here](https://electronicarts.na1.echosign.com/public/esignWidget?wid=CBFCIBAA3AAABLblqZhByHRvZqmltGtliuExmuV-WNzlaJGPhbSRg2ufuPsM3P0QmILZjLpkGslg24-UJtek*). See [CONTRIBUTING.md](CONTRIBUTING.md) for dev setup, test commands, and the benchmark regression gate.
 
 ## How to Cite
 

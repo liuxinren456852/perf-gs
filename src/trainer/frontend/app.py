@@ -18,10 +18,9 @@ from typing import Any
 import numpy as np
 import slangpy as spy
 
-from trainer.backend.densify.removal import accumulate_removal_cost, prune_by_removal_cost
 from trainer.backend.densify.structure_tensor import StructureTensor
 from trainer.backend.memory.budget import GIB, allocated_bytes, available_bytes, fit_capacity
-from trainer.backend.platform.dxgi import query_video_memory
+from trainer.backend.platform import query_video_memory
 from trainer.backend.render.pipeline import (
     TrainingPipeline,
     _module_for_reflection,
@@ -433,11 +432,14 @@ class TrainingApplication:
         target_bytes = 0 if self._stream_targets else (
             len(scene.train_indices) * scene.width * scene.height
             * (4 + (8 if structure else 0)))
+        ppisp_view_count = len(scene.train_indices) if self._config.ppisp else 0
 
         def cost(capacity: int) -> int:
             shape = {"max_splats": capacity, "width": scene.width,
                      "height": scene.height, "sh_degree": args.sh_degree}
-            total = estimate_pipeline_bytes(module, structure_aware=structure, max_sort_pairs=args.max_sort_pairs, **shape)
+            total = estimate_pipeline_bytes(
+                module, structure_aware=structure, max_sort_pairs=args.max_sort_pairs,
+                ppisp_view_count=ppisp_view_count, **shape)
             if not args.no_viewer:
                 total += estimate_pipeline_bytes(module, viewer_only=True, **shape)
             return total + target_bytes
@@ -497,7 +499,10 @@ class TrainingApplication:
         if self._densify_mode != DensificationMode.STRUCTURE_AWARE:
             return {}
         scene = self._sceneContext
-        builder = StructureTensor(self.device, scene.width, scene.height)
+        builder = StructureTensor(
+            self.device, scene.width, scene.height,
+            commands=self._pipeline.commands, kernels=self._pipeline.kernels,
+        )
         if self._stream_targets:
             return dict.fromkeys(scene.train_indices, builder)
         started = time.time()
@@ -816,6 +821,7 @@ class TrainingLoop:
         self.runtime = runtime
         self.densify_mode = config.densify_mode
         self.densify_config = config.densify
+        self.ppisp_enabled = config.ppisp
         self.target_textures = target_textures
         self.structure_textures = structure_textures
         self.learning_rates = learning_rate_scheduler
@@ -992,6 +998,7 @@ class TrainingLoop:
                     track_screen_grad=self._tracks_screen_grad(self.training_step),
                 ),
                 contextual_stbn=self._stbn_variables(camera_index),
+                ppisp_view_index=camera_index if self.ppisp_enabled else None,
             ),
         )
 
@@ -1041,9 +1048,9 @@ class TrainingLoop:
         if step in self.image_prune_steps:
             if step == self.image_prune_steps.start:
                 pipeline.densify_stats.clear()  # reuse the now-idle blend-weight buffer
-            accumulate_removal_cost(pipeline, step, context.iteration_contextual_variables.hardness_value)
+            pipeline.removal_pruner.record(step, context.iteration_contextual_variables.hardness_value)
             if step + 1 == self.image_prune_steps.stop:
-                stats = prune_by_removal_cost(pipeline, self.args.final_splat_fraction)
+                stats = pipeline.removal_pruner.prune(self.args.final_splat_fraction)
                 self.gaussian_count = stats["final_count"]
                 self.runtime.reporter.report_densify(DensifyOutcome(step, self.gaussian_count, "image_prune", stats))
                 morton_due |= self.deferred_morton

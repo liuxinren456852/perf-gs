@@ -13,7 +13,7 @@ from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CSV = ROOT / "docs/NVIDIA_GeForce_RTX_4080_presets.csv"
+DEFAULT_CSV = ROOT / "docs/data/NVIDIA_GeForce_RTX_4080_presets.csv"
 HELDOUT_VIEWS = {"bicycle": 25, "flowers": 22, "garden": 24, "stump": 16, "treehill": 18,
                  "bonsai": 37, "counter": 30, "kitchen": 35, "room": 39}
 INK, MUTED, RULE = "#182531", "#52616c", "#d8dfe2"
@@ -45,7 +45,7 @@ def plot_presets(presets_path=DEFAULT_CSV, output=None):
         raise ValueError("Each run needs a positive step count and the standard held-out views for its scene")
     if output is None:
         adapter_id = re.sub("[^a-z0-9]", "", gpu.lower())
-        filename = ("mipnerf360_3k_presets.png" if presets_path.resolve() == ROOT / "docs/mipnerf360_3k_presets.csv"
+        filename = ("mipnerf360_3k_presets.png" if presets_path.resolve() == ROOT / "docs/data/mipnerf360_3k_presets.csv"
                     else f"mipnerf360-{adapter_id}-presets.png")
         output = ROOT / "assets" / filename
     means = {}
@@ -71,7 +71,7 @@ def plot_presets(presets_path=DEFAULT_CSV, output=None):
         for key in ("setup_plus_train_loop_s", "launch_to_model_s", "launch_to_closed_ply_s",
                     "launch_to_process_exit_s", "launch_to_synced_ply_s"):
             values = [float(r[key]) for r in selected if r.get(key)]
-            clocks.append(f"{fmean(values):.2f} s" if len(values) == len(selected) else "—")
+            clocks.append(f"{fmean(values):.2f} s" if len(values) == len(selected) else "-")
         summaries.append(f"| {preset.title()} | {avg['train_loop_s']:.2f} s | {clocks[-1]} | "
                          f"{avg['psnr_db']:.2f} dB | {avg['ssim']:.4f} | {avg['vgg_lpips']:.4f} |")
         splats = fmean(int(r["final_gaussians"]) for r in selected) / 1e6

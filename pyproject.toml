@@ -1,15 +1,27 @@
 # Copyright (c) 2026 Electronic Arts Inc. All rights reserved.
 
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=70.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "slang-3dgs-trainer"
 version = "0.0.1"
-description = "3D Gaussian Splatting trainer built on SlangPy + slang-rhi"
+description = "PERF-GS: fast cross-vendor 3D Gaussian Splatting (3DGS) trainer built on Python, Slang, Vulkan, and Direct3D 12"
+readme = "README.md"
 requires-python = ">=3.10"
 license = {file = "LICENSE"}
+keywords = [
+    "3dgs",
+    "3d-gaussian-splatting",
+    "gaussian-splatting",
+    "slang",
+    "slangpy",
+    "vulkan",
+    "d3d12",
+    "radiance-fields",
+    "differentiable-rendering",
+]
 dependencies = [
     # The trainer uses the native NDBuffer API removed in SlangPy 0.43.
     "slangpy==0.42.0",
@@ -28,11 +40,24 @@ dependencies = [
 dev = [
     "pytest",
     "ruff",
-    "setuptools>=61",
+    # bdist_wheel moved into setuptools in 70.1 (needed by test_packaging.py).
+    "setuptools>=70.1",
 ]
+
+[project.urls]
+Homepage = "https://electronicarts.github.io/perf-gs/"
+Repository = "https://github.com/electronicarts/perf-gs"
+Documentation = "https://github.com/electronicarts/perf-gs/blob/HEAD/docs/usage.md"
+Benchmarks = "https://github.com/electronicarts/perf-gs/blob/HEAD/docs/benchmarks.md"
 
 [tool.setuptools]
 license-files = ["LICENSE", "NOTICE.md"]
 
+[tool.ruff.lint]
+select = ["E9", "F"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "gpu: requires a Vulkan or D3D12 GPU adapter",
+]
